@@ -270,7 +270,7 @@ class _GradesTabState extends State<GradesTab> {
             ),
             OutlinedButton.icon(
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('+ เพิ่มวิชาเอง'),
+              label: const Text('เพิ่มวิชาเอง'),
               onPressed: _showAddCustomSubjectDialog,
             ),
           ],
@@ -578,7 +578,7 @@ class _GradesTabState extends State<GradesTab> {
           }),
           TextButton.icon(
             icon: const Icon(Icons.add_circle_outline),
-            label: const Text('+ เพิ่มช่องคะแนน'),
+            label: const Text('เพิ่มช่องคะแนน'),
             onPressed: () async {
               plan.components.add(GradeComponent(
                 id: 'gc-${DateTime.now().millisecondsSinceEpoch}',

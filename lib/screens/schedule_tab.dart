@@ -429,7 +429,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                     borderRadius: BorderRadius.circular(14)),
               ),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('+ เพิ่มรายวิชา',
+              label: const Text('เพิ่มรายวิชา',
                   style: TextStyle(fontWeight: FontWeight.w800)),
               onPressed: () => _showCourseModal(),
             ),
