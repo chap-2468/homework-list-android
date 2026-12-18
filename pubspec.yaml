@@ -1,0 +1,43 @@
+name: homework_list
+description: Homework List & Schedule Manager synced with Firebase RTDB and Android scheduled notifications.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  firebase_core: ^3.8.0
+  firebase_database: ^11.2.0
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  shared_preferences: ^2.3.3
+  http: ^1.2.2
+  image_picker: ^1.1.2
+  share_plus: ^10.1.3
+  path_provider: ^2.1.5
+  url_launcher: ^6.3.1
+  file_picker: ^8.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.2
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon-512.png"
+  adaptive_icon_background: "#E4EEFF"
+  adaptive_icon_foreground: "assets/icon/icon-512.png"
+  min_sdk_android: 23
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/icon-192.png
+    - assets/icon/icon-512.png
