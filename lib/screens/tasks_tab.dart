@@ -153,6 +153,14 @@ class _TasksTabState extends State<TasksTab> {
     final isDark = app.isDark;
     final theme = app.activeTheme;
     final uniqueCourses = app.getUniqueCoursesByName();
+    final countByCourse = <String, int>{};
+    for (final c in uniqueCourses) {
+      countByCourse[c.name] =
+          app.activeItems.where((t) => t.subject == c.name).length;
+    }
+    final sortedCourses = List<Course>.from(uniqueCourses)
+      ..sort((a, b) =>
+          (countByCourse[b.name] ?? 0).compareTo(countByCourse[a.name] ?? 0));
     final tasks = app.filteredSortedTasks;
 
     final nonOverdueCount = app.activeItems.where((t) {
@@ -179,8 +187,8 @@ class _TasksTabState extends State<TasksTab> {
     }
 
     final visibleCourses = app.isSubjectFilterExpanded
-        ? uniqueCourses
-        : uniqueCourses.take(4).toList();
+        ? sortedCourses
+        : sortedCourses.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,9 +276,7 @@ class _TasksTabState extends State<TasksTab> {
                   ),
                   // Individual colored pastel course pills
                   ...visibleCourses.map((c) {
-                    final count = app.activeItems
-                        .where((t) => t.subject == c.name)
-                        .length;
+                    final count = countByCourse[c.name] ?? 0;
                     return _SubjectFilterPill(
                       label: ThaiDateUtils.formatEnglishSubjectName(
                           c.name, app.profile.englishSubjectOnly),
@@ -283,7 +289,7 @@ class _TasksTabState extends State<TasksTab> {
                       onTap: () => app.setSubjectFilter(c.name),
                     );
                   }),
-                  if (uniqueCourses.length > 4)
+                  if (sortedCourses.length > 3)
                     GestureDetector(
                       onTap: () => app.toggleSubjectFilterExpanded(),
                       child: Container(

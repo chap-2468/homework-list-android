@@ -206,6 +206,7 @@ class _SettingsTabState extends State<SettingsTab> {
               ),
               const SizedBox(height: 10),
               GridView(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

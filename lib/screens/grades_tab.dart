@@ -287,6 +287,7 @@ class _GradesTabState extends State<GradesTab> {
         GlassCard(
           padding: const EdgeInsets.all(10),
           child: GridView(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -906,6 +907,7 @@ class _GradesTabState extends State<GradesTab> {
               ),
               const SizedBox(height: 12),
               GridView(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

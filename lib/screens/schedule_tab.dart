@@ -1,15 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../constants/app_constants.dart';
 import '../models/app_models.dart';
 import '../services/export_service.dart';
@@ -28,12 +24,15 @@ class ScheduleTab extends StatefulWidget {
 }
 
 class _ScheduleTabState extends State<ScheduleTab> {
+  static const MethodChannel _mediaChannel =
+      MethodChannel('app.web.homework_list_sync/media');
+
   final _shareCodeImportCtrl = TextEditingController();
   final _fallbackJsonCtrl = TextEditingController();
   final GlobalKey _timetableKey = GlobalKey();
   bool _sharingCourses = false;
   bool _importingCourses = false;
-  bool _aiSectionExpanded = true;
+  bool _aiSectionExpanded = false;
   String? _generatedCourseCode;
 
   // AI Schedule Scanner state
@@ -91,16 +90,22 @@ class _ScheduleTabState extends State<ScheduleTab> {
       final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/Homework-List-Schedule.png');
-      await file.writeAsBytes(byteData.buffer.asUint8List());
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        subject: 'ตารางเรียน Homework List (.png)',
+      final bytes = byteData.buffer.asUint8List();
+      final fileName =
+          'Homework-List-Schedule-${DateTime.now().millisecondsSinceEpoch}.png';
+      final savedPath = await _mediaChannel.invokeMethod<String>(
+        'saveImageToGallery',
+        {'bytes': bytes, 'fileName': fileName},
       );
+      if (!mounted) return;
+      if (savedPath != null && savedPath.isNotEmpty) {
+        _toast('บันทึกรูปตารางเรียนลงคลังภาพ (Pictures/HomeworkList) แล้ว ✓');
+      } else {
+        _toast('ไม่สามารถบันทึกรูปภาพได้');
+      }
     } catch (e) {
       if (!mounted) return;
-      _toast('ส่งออกรูปภาพไม่สำเร็จ: $e');
+      _toast('ดาวน์โหลดรูปภาพไม่สำเร็จ: $e');
     }
   }
 
@@ -446,8 +451,8 @@ class _ScheduleTabState extends State<ScheduleTab> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
               ),
-              icon: const Icon(Icons.image_rounded, size: 18),
-              label: const Text('🖼️ ดาวน์โหลด (.PNG)',
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('ดาวน์โหลด (.PNG)',
                   style: TextStyle(fontWeight: FontWeight.w800)),
               onPressed: _exportTimetablePng,
             ),
@@ -497,11 +502,13 @@ class _ScheduleTabState extends State<ScheduleTab> {
                     ),
                     onPressed: () => setState(
                         () => _aiSectionExpanded = !_aiSectionExpanded),
-                    child: const FittedBox(
+                    child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '✨ สแกนตารางเรียนจากรูป (AI)',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                        _aiSectionExpanded
+                            ? '✨ สแกนตารางเรียนจากรูป (AI) ▲'
+                            : '✨ สแกนตารางเรียนจากรูป (AI) ▼',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -566,6 +573,30 @@ class _ScheduleTabState extends State<ScheduleTab> {
                           color: hasKey
                               ? const Color(0xFF166534)
                               : const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () => setState(() => _aiSectionExpanded = false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white10
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'ย่อ ✕',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF475569),
+                          ),
                         ),
                       ),
                     ),
@@ -1100,7 +1131,7 @@ class _WeeklyTimetableGrid extends StatelessWidget {
     const endHour = 21;
     const totalHours = endHour - startHour;
     const hourWidth = 64.0;
-    const dayColWidth = 58.0;
+    const dayColWidth = 76.0;
     const rowHeight = 52.0;
     const dayOrder = [1, 2, 3, 4, 5, 6, 0];
 
@@ -1175,9 +1206,9 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                         width: dayColWidth,
                         child: Center(
                           child: Text(
-                            AppConstants.thaiDow[dow].substring(0, 2),
+                            AppConstants.thaiDow[dow],
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                               color:
                                   isWeekend ? const Color(0xFFBE185D) : null,
