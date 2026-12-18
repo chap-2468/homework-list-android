@@ -54,7 +54,7 @@ class AppState extends ChangeNotifier {
     await _loadLocalData();
     _syncCoursesIntoGrades(saveAfter: false);
     notifyListeners();
-    await NotificationService.requestPermissions();
+    await NotificationService.requestPermissions(includeExactAlarm: false);
     await _rescheduleNotifications();
     await syncService.init();
   }
@@ -742,7 +742,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setNotifPrefs({bool? autoPopup, bool? sound}) async {
-    if (autoPopup != null) notifPrefs.autoPopup = autoPopup;
+    if (autoPopup != null) {
+      notifPrefs.autoPopup = autoPopup;
+      if (autoPopup) {
+        await NotificationService.requestPermissions(includeExactAlarm: true);
+      }
+    }
     if (sound != null) notifPrefs.sound = sound;
     await _saveLocalData();
     notifyListeners();
