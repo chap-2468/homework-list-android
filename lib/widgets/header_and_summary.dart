@@ -157,16 +157,20 @@ class HeaderAndSummary extends StatelessWidget {
         ),
         if (showSummaryCards) ...[
           const SizedBox(height: 12),
-          // 4 Summary Cards (Shown ONLY on Tab 1: รายการงาน)
-          GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width > 640 ? 4 : 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio:
-                MediaQuery.of(context).size.width > 640 ? 2.1 : 2.35,
-            children: [
+          // 4 Summary Cards (Shown ONLY on Tab 1: รายการงาน; fixed compact height)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isTablet = constraints.maxWidth >= 600;
+              return GridView(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: isTablet ? 4 : 2,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  mainAxisExtent: isTablet ? 76 : 68,
+                ),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
               _SummaryCard(
                 label: 'งานค้างทั้งหมด',
                 value: '${appState.totalActiveCount}',
@@ -188,14 +192,16 @@ class HeaderAndSummary extends StatelessWidget {
                 accentColor: const Color(0xFF8B1230),
                 isDark: isDark,
               ),
-              _SummaryCard(
-                label: 'ส่งเสร็จแล้ว',
-                value: '${appState.completedCount}',
-                icon: '✅',
-                accentColor: const Color(0xFF0F766E),
-                isDark: isDark,
-              ),
-            ],
+                _SummaryCard(
+                  label: 'ส่งเสร็จแล้ว',
+                  value: '${appState.completedCount}',
+                  icon: '✅',
+                  accentColor: const Color(0xFF0F766E),
+                  isDark: isDark,
+                ),
+              ],
+              );
+            },
           ),
         ],
       ],

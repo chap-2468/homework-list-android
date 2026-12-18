@@ -204,7 +204,10 @@ Future<void> showNotificationSettingsModal(
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.list_alt_rounded, size: 18),
-                    label: const Text('ดูสรุปงานด่วน'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('ดูสรุปงานด่วน', maxLines: 1),
+                    ),
                     onPressed: () {
                       Navigator.pop(ctx);
                       showNotificationCenterModal(context, appState);
@@ -215,7 +218,10 @@ Future<void> showNotificationSettingsModal(
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.notifications_active, size: 18),
-                    label: const Text('ทดสอบแจ้งเตือน OS'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('ทดสอบแจ้งเตือน OS', maxLines: 1),
+                    ),
                     onPressed: () async {
                       await NotificationService.showTestNotification(
                         activeItems: appState.activeItems,
@@ -437,7 +443,7 @@ Future<void> showAddEditTaskModal(
                 ),
                 if (!useCustomSubject && subjectNames.isNotEmpty)
                   DropdownButtonFormField<String>(
-                    value: subjectNames.contains(selectedSubject)
+                    initialValue: subjectNames.contains(selectedSubject)
                         ? selectedSubject
                         : subjectNames.first,
                     isExpanded: true,
