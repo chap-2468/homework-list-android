@@ -33,13 +33,17 @@ jobs:
       - name: Generate Android Launcher Icons
         run: dart run flutter_launcher_icons
 
-      - name: Generate Gradle Wrapper without overwriting custom Android config
+      - name: Sync Gradle Wrapper and AGP config from Flutter template
         run: |
           flutter create --platforms=android --org app.web.homework_list_sync --project-name homework_list /tmp/wrapper_gen
           cp /tmp/wrapper_gen/android/gradlew /tmp/wrapper_gen/android/gradlew.bat android/
           mkdir -p android/gradle/wrapper
-          cp /tmp/wrapper_gen/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/
+          cp /tmp/wrapper_gen/android/gradle/wrapper/* android/gradle/wrapper/
+          rm -f android/settings.gradle android/settings.gradle.kts android/build.gradle android/build.gradle.kts
+          cp /tmp/wrapper_gen/android/settings.gradle* android/
+          cp /tmp/wrapper_gen/android/build.gradle* android/
           chmod +x android/gradlew
+ 
 
       - name: Run Flutter Analyze
         run: flutter analyze --no-fatal-infos
