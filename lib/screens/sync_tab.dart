@@ -24,6 +24,7 @@ class _SyncTabState extends State<SyncTab> {
   final _customSyncCtrl = TextEditingController();
   final _hwsyncCtrl = TextEditingController();
   final _txtCtrl = TextEditingController();
+  bool _isSyncBusy = false;
 
   @override
   void dispose() {
@@ -121,13 +122,17 @@ class _SyncTabState extends State<SyncTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    '☁️ รหัสซิงก์คลาวด์ของคุณ (Sync ID)',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  const Expanded(
+                    child: Text(
+                      '☁️ รหัสซิงก์คลาวด์ของคุณ (Sync ID)',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
                   ),
-                  _cloudBadge(sync.state, sync.statusMessage),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: _cloudBadge(sync.state, sync.statusMessage),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -165,8 +170,17 @@ class _SyncTabState extends State<SyncTab> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('ซิงก์ข้อมูลใหม่เดี๋ยวนี้'),
-                  onPressed: () => sync.connectAndSync(),
+                  label: Text(_isSyncBusy ? 'กำลังซิงก์...' : 'ซิงก์ข้อมูลใหม่เดี๋ยวนี้'),
+                  onPressed: _isSyncBusy
+                      ? null
+                      : () async {
+                          setState(() => _isSyncBusy = true);
+                          try {
+                            await sync.connectAndSync();
+                          } finally {
+                            if (mounted) setState(() => _isSyncBusy = false);
+                          }
+                        },
                 ),
               ),
             ],
@@ -208,17 +222,25 @@ class _SyncTabState extends State<SyncTab> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: () async {
-                      final err =
-                          await sync.switchSyncId(_customSyncCtrl.text);
-                      if (err != null) {
-                        _toast(err);
-                      } else {
-                        _customSyncCtrl.clear();
-                        _toast('เชื่อมต่อรหัส "${sync.syncId}" สำเร็จ!');
-                      }
-                    },
-                    child: const Text('เชื่อมต่อ'),
+                    onPressed: _isSyncBusy
+                        ? null
+                        : () async {
+                            setState(() => _isSyncBusy = true);
+                            try {
+                              final err = await sync
+                                  .switchSyncId(_customSyncCtrl.text);
+                              if (!mounted) return;
+                              if (err != null) {
+                                _toast(err);
+                              } else {
+                                _customSyncCtrl.clear();
+                                _toast('เชื่อมต่อรหัส "${sync.syncId}" สำเร็จ!');
+                              }
+                            } finally {
+                              if (mounted) setState(() => _isSyncBusy = false);
+                            }
+                          },
+                    child: Text(_isSyncBusy ? 'รอ...' : 'เชื่อมต่อ'),
                   ),
                 ],
               ),
@@ -366,6 +388,14 @@ class _SyncTabState extends State<SyncTab> {
                             _toast('ไม่พบรายการที่ถูกต้องในไฟล์ .txt');
                             return;
                           }
+                          final ok = await showConfirmDialog(
+                            context,
+                            title: 'ยืนยันการนำเข้าไฟล์ .txt',
+                            message:
+                                'พบงาน ${parsed.length} รายการ ระบบจะเขียนทับรายการงานค้างปัจจุบัน ยืนยันหรือไม่?',
+                            isDestructive: true,
+                          );
+                          if (!mounted || !ok) return;
                           await app.replaceActiveTasksFromTxt(parsed);
                           if (!mounted) return;
                           _toast(
@@ -411,7 +441,16 @@ class _SyncTabState extends State<SyncTab> {
                       _toast('ไม่พบรายการที่ถูกต้องในข้อความ');
                       return;
                     }
+                    final ok = await showConfirmDialog(
+                      context,
+                      title: 'ยืนยันการนำเข้าข้อความ .txt',
+                      message:
+                          'พบงาน ${parsed.length} รายการ ระบบจะเขียนทับรายการงานค้างปัจจุบัน ยืนยันหรือไม่?',
+                      isDestructive: true,
+                    );
+                    if (!mounted || !ok) return;
                     await app.replaceActiveTasksFromTxt(parsed);
+                    if (!mounted) return;
                     _toast('นำเข้า ${parsed.length} รายการจาก .txt สำเร็จ!');
                   },
                   child: const Text('นำเข้าจากข้อความ .txt'),
@@ -445,9 +484,12 @@ class _SyncTabState extends State<SyncTab> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration:
           BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(msg,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+      child: Text(
+        msg,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
+      ),
     );
   }
 }

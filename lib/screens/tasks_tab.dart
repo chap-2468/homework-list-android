@@ -21,6 +21,7 @@ class _TasksTabState extends State<TasksTab> {
   final _hwImportCtrl = TextEditingController();
   bool _historyExpanded = false;
   bool _sharingHw = false;
+  bool _importingHw = false;
   String? _generatedHwCode;
 
   @override
@@ -68,11 +69,13 @@ class _TasksTabState extends State<TasksTab> {
   }
 
   Future<void> _importHomeworkPreset() async {
+    if (_importingHw) return;
     final code = _hwImportCtrl.text.trim();
     if (code.length < 5) {
       _toast('กรุณากรอกรหัสแชร์ (เช่น HW12345)');
       return;
     }
+    setState(() => _importingHw = true);
     try {
       final rawItems = await widget.appState.syncService.loadHwPreset(code);
       if (!mounted) return;
@@ -134,6 +137,8 @@ class _TasksTabState extends State<TasksTab> {
     } catch (e) {
       if (!mounted) return;
       _toast('นำเข้าไม่สำเร็จ: $e');
+    } finally {
+      if (mounted) setState(() => _importingHw = false);
     }
   }
 
@@ -386,8 +391,8 @@ class _TasksTabState extends State<TasksTab> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: _importHomeworkPreset,
-                    child: const Text('ดึงงาน'),
+                    onPressed: _importingHw ? null : _importHomeworkPreset,
+                    child: Text(_importingHw ? 'กำลังดึง...' : 'ดึงงาน'),
                   ),
                 ],
               ),

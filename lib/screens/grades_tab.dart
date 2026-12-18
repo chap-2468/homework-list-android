@@ -47,7 +47,7 @@ class _GradesTabState extends State<GradesTab> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<double>(
-                  value: credits,
+                  initialValue: credits,
                   decoration: const InputDecoration(labelText: 'หน่วยกิต'),
                   items: [1.0, 1.5, 2.0, 3.0, 4.0, 5.0]
                       .map((c) => DropdownMenuItem(
@@ -214,34 +214,41 @@ class _GradesTabState extends State<GradesTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 4 GPA & Subject Summary Cards
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 2.35,
-          children: [
-            _gpaCard('GPA คาดการณ์รวม', gpa.toStringAsFixed(2),
-                const Color(0xFF0F766E), isDark),
-            _gpaCard('หน่วยกิตรวม (นับเกรด)', totalCredits.toStringAsFixed(1),
-                const Color(0xFF2563EB), isDark),
-            _gpaCard(
-                'คะแนนในมือ (วิชานี้)',
-                activeEval != null
-                    ? '${activeEval.actualEarned.toStringAsFixed(1)} / ${activeEval.actualMax.toStringAsFixed(0)}'
-                    : '-',
-                const Color(0xFFD97706),
-                isDark),
-            _gpaCard(
-                'รวมคาดการณ์ (วิชานี้)',
-                activeEval != null
-                    ? '${activeEval.projectedTotal.toStringAsFixed(1)} (${activeEval.letter})'
-                    : '-',
-                const Color(0xFF7C3AED),
-                isDark),
-          ],
+        // 4 GPA & Subject Summary Cards (Responsive: 2 cols on mobile, 4 cols on tablet; fixed height)
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isTablet = constraints.maxWidth >= 600;
+            return GridView(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: isTablet ? 4 : 2,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: isTablet ? 76 : 68,
+              ),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                _gpaCard('GPA คาดการณ์รวม', gpa.toStringAsFixed(2),
+                    const Color(0xFF0F766E), isDark),
+                _gpaCard('หน่วยกิตรวม (นับเกรด)',
+                    totalCredits.toStringAsFixed(1), const Color(0xFF2563EB), isDark),
+                _gpaCard(
+                    'คะแนนในมือ (วิชานี้)',
+                    activeEval != null
+                        ? '${activeEval.actualEarned.toStringAsFixed(1)} / ${activeEval.actualMax.toStringAsFixed(0)}'
+                        : '-',
+                    const Color(0xFFD97706),
+                    isDark),
+                _gpaCard(
+                    'รวมคาดการณ์ (วิชานี้)',
+                    activeEval != null
+                        ? '${activeEval.projectedTotal.toStringAsFixed(1)} (${activeEval.letter})'
+                        : '-',
+                    const Color(0xFF7C3AED),
+                    isDark),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
 
@@ -591,14 +598,20 @@ class _GradesTabState extends State<GradesTab> {
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
           ),
           const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 4,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            childAspectRatio: 1.35,
-            children: AppConstants.gradeLevels.map((lvl) {
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w >= 660 ? 7 : (w >= 400 ? 4 : 3);
+              return GridView(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  mainAxisExtent: 68,
+                ),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: AppConstants.gradeLevels.map((lvl) {
               final targetMin = plan.scale[lvl.key] ?? lvl.defaultMin;
               final need = (targetMin - ev.actualEarned).clamp(0.0, 999.0);
               final possible = need <= ev.remainingMax;
@@ -641,6 +654,8 @@ class _GradesTabState extends State<GradesTab> {
                 ),
               );
             }).toList(),
+              );
+            },
           ),
         ],
       ),
@@ -746,83 +761,104 @@ class _ComponentRowState extends State<_ComponentRow> {
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = MediaQuery.of(context).size.width >= 600;
+    final nameField = TextField(
+      controller: _nameCtrl,
+      style: const TextStyle(fontSize: 13),
+      decoration: const InputDecoration(
+        labelText: 'ชื่อส่วนคะแนน',
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        border: OutlineInputBorder(),
+      ),
+      onChanged: (v) {
+        widget.comp.name = v;
+        widget.onChanged();
+      },
+    );
+    final scoreField = TextField(
+      controller: _scoreCtrl,
+      style: const TextStyle(fontSize: 13),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'ที่ได้ / คาด',
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        border: OutlineInputBorder(),
+      ),
+      onChanged: (v) {
+        widget.comp.score = double.tryParse(v) ?? 0;
+        widget.onChanged();
+      },
+    );
+    final maxField = TextField(
+      controller: _maxCtrl,
+      style: const TextStyle(fontSize: 13),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'เต็ม',
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        border: OutlineInputBorder(),
+      ),
+      onChanged: (v) {
+        widget.comp.max = double.tryParse(v) ?? 0;
+        widget.onChanged();
+      },
+    );
+    final statusChip = ChoiceChip(
+      label: Text(widget.comp.isActual ? 'ได้จริง' : 'คาดการณ์',
+          style: const TextStyle(fontSize: 11)),
+      visualDensity: VisualDensity.compact,
+      selected: widget.comp.isActual,
+      onSelected: (v) {
+        setState(() => widget.comp.isActual = v);
+        widget.onChanged();
+      },
+    );
+    final deleteBtn = IconButton(
+      icon: const Icon(Icons.close, size: 18),
+      visualDensity: VisualDensity.compact,
+      onPressed: widget.onDelete,
+    );
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 6),
       child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'ชื่อส่วนคะแนน',
-                      isDense: true,
-                    ),
-                    onChanged: (v) {
-                      widget.comp.name = v;
-                      widget.onChanged();
-                    },
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: isTablet
+            ? Row(
+                children: [
+                  Expanded(flex: 4, child: nameField),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: scoreField),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: maxField),
+                  const SizedBox(width: 8),
+                  statusChip,
+                  deleteBtn,
+                ],
+              )
+            : Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: nameField),
+                      deleteBtn,
+                    ],
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: widget.onDelete,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _scoreCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'ที่ได้ / คาด',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (v) {
-                      widget.comp.score = double.tryParse(v) ?? 0;
-                      widget.onChanged();
-                    },
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(child: scoreField),
+                      const SizedBox(width: 6),
+                      Expanded(child: maxField),
+                      const SizedBox(width: 6),
+                      statusChip,
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _maxCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'คะแนนเต็ม',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (v) {
-                      widget.comp.max = double.tryParse(v) ?? 0;
-                      widget.onChanged();
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(widget.comp.isActual ? 'ได้จริง' : 'คาดการณ์',
-                      style: const TextStyle(fontSize: 11)),
-                  selected: widget.comp.isActual,
-                  onSelected: (v) {
-                    setState(() => widget.comp.isActual = v);
-                    widget.onChanged();
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
+                ],
+              ),
       ),
     );
   }

@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -30,6 +30,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
   final _fallbackJsonCtrl = TextEditingController();
   final GlobalKey _timetableKey = GlobalKey();
   bool _sharingCourses = false;
+  bool _importingCourses = false;
   String? _generatedCourseCode;
 
   // AI Schedule Scanner state
@@ -133,11 +134,13 @@ class _ScheduleTabState extends State<ScheduleTab> {
   }
 
   Future<void> _importCoursePreset() async {
+    if (_importingCourses) return;
     final code = _shareCodeImportCtrl.text.trim();
     if (code.length < 5) {
       _toast('กรุณากรอกรหัสแชร์ (เช่น cld12345)');
       return;
     }
+    setState(() => _importingCourses = true);
     try {
       final rawCourses = await widget.appState.syncService.loadPreset(code);
       if (!mounted) return;
@@ -165,6 +168,8 @@ class _ScheduleTabState extends State<ScheduleTab> {
     } catch (e) {
       if (!mounted) return;
       _toast('นำเข้าไม่สำเร็จ: $e');
+    } finally {
+      if (mounted) setState(() => _importingCourses = false);
     }
   }
 
@@ -262,7 +267,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                       Expanded(
                         flex: 3,
                         child: DropdownButtonFormField<int>(
-                          value: dow,
+                          initialValue: dow,
                           decoration: InputDecoration(
                             labelText: 'วันเรียน',
                             border: OutlineInputBorder(
@@ -686,8 +691,8 @@ class _ScheduleTabState extends State<ScheduleTab> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: _importCoursePreset,
-                    child: const Text('นำเข้า'),
+                    onPressed: _importingCourses ? null : _importCoursePreset,
+                    child: Text(_importingCourses ? 'กำลังนำเข้า...' : 'นำเข้า'),
                   ),
                 ],
               ),
@@ -821,17 +826,34 @@ class _ManageCourseCard extends StatefulWidget {
 
 class _ManageCourseCardState extends State<_ManageCourseCard> {
   late final TextEditingController _infoCtrl;
+  late final FocusNode _infoFocus;
+  Timer? _saveDebounce;
 
   @override
   void initState() {
     super.initState();
     _infoCtrl = TextEditingController(text: widget.course.info);
+    _infoFocus = FocusNode();
+    _infoFocus.addListener(() {
+      if (!_infoFocus.hasFocus) {
+        _saveChannelIfChanged();
+      }
+    });
+  }
+
+  void _saveChannelIfChanged() {
+    _saveDebounce?.cancel();
+    final trimmed = _infoCtrl.text.trim();
+    if (trimmed != widget.course.info) {
+      widget.appState.updateCourseInfo(widget.course.id, trimmed);
+    }
   }
 
   @override
   void didUpdateWidget(covariant _ManageCourseCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.course.info != widget.course.info &&
+        !_infoFocus.hasFocus &&
         _infoCtrl.text != widget.course.info) {
       _infoCtrl.text = widget.course.info;
     }
@@ -839,6 +861,8 @@ class _ManageCourseCardState extends State<_ManageCourseCard> {
 
   @override
   void dispose() {
+    _saveDebounce?.cancel();
+    _infoFocus.dispose();
     _infoCtrl.dispose();
     super.dispose();
   }
@@ -896,6 +920,7 @@ class _ManageCourseCardState extends State<_ManageCourseCard> {
             const SizedBox(height: 6),
             TextField(
               controller: _infoCtrl,
+              focusNode: _infoFocus,
               decoration: InputDecoration(
                 prefixText: '📍 ',
                 hintText: 'ช่องทางส่งงาน (เช่น กลุ่ม LINE / Teams)',
@@ -905,9 +930,15 @@ class _ManageCourseCardState extends State<_ManageCourseCard> {
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onSubmitted: (val) => widget.appState.updateCourseInfo(c.id, val),
+              onChanged: (val) {
+                _saveDebounce?.cancel();
+                _saveDebounce = Timer(const Duration(milliseconds: 400), () {
+                  _saveChannelIfChanged();
+                });
+              },
+              onSubmitted: (_) => _saveChannelIfChanged(),
               onEditingComplete: () {
-                widget.appState.updateCourseInfo(c.id, _infoCtrl.text);
+                _saveChannelIfChanged();
                 FocusScope.of(context).unfocus();
               },
             ),
