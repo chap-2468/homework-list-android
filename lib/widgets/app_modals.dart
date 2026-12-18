@@ -154,7 +154,11 @@ Future<void> showNotificationSettingsModal(
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.wb_sunny_outlined, size: 18),
-                    label: Text('รอบเช้า: ${appState.profile.morningTime}'),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('รอบเช้า: ${appState.profile.morningTime}',
+                          maxLines: 1),
+                    ),
                     onPressed: () async {
                       final parts = appState.profile.morningTime.split(':');
                       final picked = await showTimePicker(
@@ -177,7 +181,11 @@ Future<void> showNotificationSettingsModal(
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.nightlight_outlined, size: 18),
-                    label: Text('รอบค่ำ: ${appState.profile.nightTime}'),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('รอบค่ำ: ${appState.profile.nightTime}',
+                          maxLines: 1),
+                    ),
                     onPressed: () async {
                       final parts = appState.profile.nightTime.split(':');
                       final picked = await showTimePicker(
@@ -414,10 +422,38 @@ Future<void> showAddEditTaskModal(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  editTask == null ? '➕ เพิ่มงานใหม่' : '✏️ แก้ไขรายละเอียดงาน',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        editTask == null
+                            ? '➕ เพิ่มงานใหม่'
+                            : '✏️ แก้ไขรายละเอียดงาน',
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (editTask == null)
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFEDE9FE),
+                          foregroundColor: const Color(0xFF5B21B6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20)),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          showAiHomeworkScannerModal(context, appState);
+                        },
+                        child: const Text(
+                          '✨ สแกนจากรูป (AI)',
+                          style: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 14),
 
