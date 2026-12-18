@@ -18,73 +18,81 @@ class LiquidBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Base gradient canvas
+        // Cached background gradient canvas (RepaintBoundary avoids repainting on scroll)
         Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isDark
-                    ? const [Color(0xFF0B1324), Color(0xFF0F172A)]
-                    : [theme.soft, const Color(0xFFF8FAFC)],
-              ),
-            ),
-          ),
-        ),
-        // Top-left radial pastel blob
-        Positioned(
-          top: -90,
-          left: -70,
-          child: Container(
-            width: 280,
-            height: 280,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  theme.primary.withValues(alpha: isDark ? 0.16 : 0.38),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-        // Top-right radial pastel blob
-        Positioned(
-          top: -50,
-          right: -80,
-          child: Container(
-            width: 260,
-            height: 260,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  (isDark ? const Color(0xFF38BDF8) : theme.secondary)
-                      .withValues(alpha: isDark ? 0.12 : 0.32),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-        // Subtle bottom-center ambient glow
-        Positioned(
-          bottom: -100,
-          left: 40,
-          right: 40,
-          child: Container(
-            height: 220,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  (isDark ? const Color(0xFF6366F1) : const Color(0xFF38BDF8))
-                      .withValues(alpha: isDark ? 0.10 : 0.16),
-                  Colors.transparent,
-                ],
-              ),
+          child: RepaintBoundary(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: isDark
+                            ? const [Color(0xFF0B1324), Color(0xFF0F172A)]
+                            : [theme.soft, const Color(0xFFF8FAFC)],
+                      ),
+                    ),
+                  ),
+                ),
+                // Top-left radial pastel blob
+                Positioned(
+                  top: -90,
+                  left: -70,
+                  child: Container(
+                    width: 280,
+                    height: 280,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          theme.primary.withValues(alpha: isDark ? 0.16 : 0.38),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Top-right radial pastel blob
+                Positioned(
+                  top: -50,
+                  right: -80,
+                  child: Container(
+                    width: 260,
+                    height: 260,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          (isDark ? const Color(0xFF38BDF8) : theme.secondary)
+                              .withValues(alpha: isDark ? 0.12 : 0.32),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Subtle bottom-center ambient glow
+                Positioned(
+                  bottom: -100,
+                  left: 40,
+                  right: 40,
+                  child: Container(
+                    height: 220,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          (isDark ? const Color(0xFF6366F1) : const Color(0xFF38BDF8))
+                              .withValues(alpha: isDark ? 0.10 : 0.16),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -102,6 +110,7 @@ class GlassCard extends StatelessWidget {
   final Color? tintColor;
   final Color? borderColor;
   final double borderWidth;
+  final bool useBlur;
 
   const GlassCard({
     super.key,
@@ -112,6 +121,7 @@ class GlassCard extends StatelessWidget {
     this.tintColor,
     this.borderColor,
     this.borderWidth = 1.2,
+    this.useBlur = false,
   });
 
   @override
@@ -119,12 +129,37 @@ class GlassCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fill = tintColor ??
         (isDark
-            ? const Color(0xFF1E293B).withValues(alpha: 0.72)
-            : Colors.white.withValues(alpha: 0.68));
+            ? const Color(0xFF1E293B).withValues(alpha: 0.84)
+            : Colors.white.withValues(alpha: 0.82));
     final border = borderColor ??
         (isDark
             ? Colors.white.withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.85));
+            : Colors.white.withValues(alpha: 0.90));
+
+    final inner = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: tintColor != null ? fill : null,
+        gradient: tintColor == null
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        const Color(0xFF1E293B).withValues(alpha: 0.88),
+                        const Color(0xFF1E293B).withValues(alpha: 0.74),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.88),
+                        Colors.white.withValues(alpha: 0.72),
+                      ],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: border, width: borderWidth),
+      ),
+      child: child,
+    );
 
     return Container(
       margin: margin,
@@ -133,26 +168,20 @@ class GlassCard extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
-            blurRadius: 16,
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: fill,
+      child: useBlur
+          ? ClipRRect(
               borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(color: border, width: borderWidth),
-            ),
-            child: child,
-          ),
-        ),
-      ),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: inner,
+              ),
+            )
+          : inner,
     );
   }
 }
