@@ -541,10 +541,10 @@ class _TasksTabState extends State<TasksTab> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 14),
+                            fontWeight: FontWeight.w800, fontSize: 13),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
@@ -561,9 +561,10 @@ class _TasksTabState extends State<TasksTab> {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     const Spacer(),
                     Text(
-                      _historyExpanded ? 'ซ่อนรายการ ▲' : 'แสดงรายการ ▼',
+                      _historyExpanded ? 'ซ่อน ▲' : 'แสดง ▼',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -799,13 +800,14 @@ class _SubjectFilterPill extends StatelessWidget {
               const SizedBox(width: 5),
             ],
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 165),
+              constraints: const BoxConstraints(maxWidth: 230),
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
+                  height: 1.2,
                   fontWeight: FontWeight.w800,
                   color: fg,
                 ),
