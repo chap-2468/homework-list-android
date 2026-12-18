@@ -106,7 +106,7 @@ class MainShell extends StatelessWidget {
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.only(
-              bottom: appState.currentTabIndex == 0 ? 132 : 108,
+              bottom: appState.currentTabIndex == 0 ? 172 : 112,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
