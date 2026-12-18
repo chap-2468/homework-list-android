@@ -5,6 +5,7 @@ import '../constants/app_constants.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
 import '../state/app_state.dart';
+import '../widgets/liquid_glass.dart';
 
 class SettingsTab extends StatefulWidget {
   final AppState appState;
@@ -44,8 +45,9 @@ class _SettingsTabState extends State<SettingsTab> {
       hour: int.tryParse(parts[0]) ?? (isMorning ? 8 : 21),
       minute: parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0,
     );
-    final picked = await showTimePicker(context: context, initialTime: initTime);
-    if (picked == null) return;
+    final picked =
+        await showTimePicker(context: context, initialTime: initTime);
+    if (!mounted || picked == null) return;
     final hhmm =
         '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     if (isMorning) {
@@ -55,6 +57,7 @@ class _SettingsTabState extends State<SettingsTab> {
       await widget.appState
           .setNotificationTimes(widget.appState.profile.morningTime, hhmm);
     }
+    if (!mounted) return;
     _toast('บันทึกเวลาแจ้งเตือนเป็น $hhmm น. แล้ว');
   }
 
@@ -62,77 +65,204 @@ class _SettingsTabState extends State<SettingsTab> {
   Widget build(BuildContext context) {
     final app = widget.appState;
     final isDark = app.isDark;
+    final activeTheme = app.activeTheme;
+    final isTablet = MediaQuery.of(context).size.width > 640;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Display Settings Card
-        _card(
-          isDark: isDark,
+        // Top Title + Subtitle
+        Text(
+          'ตั้งค่าระบบ การแจ้งเตือน & ธีมสี',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: isDark ? Colors.white : const Color(0xFF14213D),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'ปรับโหมดมืด เลือกสีธีม ตั้งเวลาแจ้งเตือน และดูวิธีติดตั้งแอปลงมือถือ',
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.white70 : const Color(0xFF475569),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Card 1: โหมดแสดงผล & สีธีม (Matching Screenshot 2)
+        GlassCard(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('🎨 การแสดงผลและธีมสี',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('โหมดกลางคืน (Dark Mode)',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                value: app.profile.darkMode,
-                onChanged: (v) => app.setDarkMode(v),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '🎨 โหมดแสดงผล & สีธีม',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: activeTheme.soft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: activeTheme.primary.withValues(alpha: 0.6)),
+                    ),
+                    child: Text(
+                      activeTheme.name,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: activeTheme.text,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('แสดงเฉพาะชื่อวิชาภาษาอังกฤษ',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text(
-                    'ตัดคำภาษาไทยออกจากชื่อวิชาที่มีทั้งไทยและอังกฤษ',
-                    style: TextStyle(fontSize: 12)),
-                value: app.profile.englishSubjectOnly,
-                onChanged: (v) => app.setEnglishSubjectOnly(v),
-              ),
-              const SizedBox(height: 8),
-              const Text('เลือกธีมพาสเทล (10 ธีม)',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: AppConstants.appThemes.map((t) {
-                  final selected = app.profile.themeId == t.id;
-                  return InkWell(
-                    onTap: () => app.setTheme(t.id),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
+
+              // Inner Box 1: Dark Mode
+              GlassInnerBox(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    const Text('🌙', style: TextStyle(fontSize: 18)),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('โหมดมืด (Dark Mode)',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 13.5)),
+                          Text('ถนอมสายตาในที่มืด ปรับพื้นหลังเป็นสีเข้ม',
+                              style:
+                                  TextStyle(fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: app.profile.darkMode,
+                      onChanged: (v) => app.setDarkMode(v),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Inner Box 2: English-only Subject
+              GlassInnerBox(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
+                          horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: t.soft,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selected ? t.text : t.primary,
-                          width: selected ? 2.5 : 1,
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'abc',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0369A1),
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('ย่อชื่อวิชาแสดงเฉพาะภาษาอังกฤษ',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 13.5)),
+                          Text('ตัดคำภาษาไทยออกจากชื่อวิชาที่มีทั้งไทยและอังกฤษ',
+                              style:
+                                  TextStyle(fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: app.profile.englishSubjectOnly,
+                      onChanged: (v) => app.setEnglishSubjectOnly(v),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Text(
+                'เลือกสีธีมหลักของแอป (โทน Pastel):',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              GridView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: isTablet ? 5 : 2,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  mainAxisExtent: 88,
+                ),
+                children: AppConstants.appThemes.map((t) {
+                  final selected = app.profile.themeId == t.id;
+                  return GestureDetector(
+                    onTap: () => app.setTheme(t.id),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? t.soft
+                            : (isDark
+                                ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                                : Colors.white.withValues(alpha: 0.8)),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: selected
+                              ? (isDark ? Colors.white : const Color(0xFF14213D))
+                              : (isDark
+                                  ? Colors.white12
+                                  : Colors.white.withValues(alpha: 0.95)),
+                          width: selected ? 2.0 : 1.0,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            width: 14,
-                            height: 14,
+                            width: 32,
+                            height: 32,
                             decoration: BoxDecoration(
                               color: t.primary,
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: Colors.white, width: 2),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(height: 6),
                           Text(
                             t.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: t.text,
+                              color: selected
+                                  ? t.text
+                                  : (isDark
+                                      ? Colors.white70
+                                      : const Color(0xFF334155)),
                             ),
                           ),
                         ],
@@ -146,80 +276,22 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 12),
 
-        // Notification Settings Card
-        _card(
-          isDark: isDark,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('🔔 การแจ้งเตือนระบบ Android (ทำงานแม้ปิดแอป)',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('เปิดแจ้งเตือนอัตโนมัติรายวัน',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                value: app.notifPrefs.autoPopup,
-                onChanged: (v) => app.setNotifPrefs(autoPopup: v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('เสียงแจ้งเตือน',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                value: app.notifPrefs.sound,
-                onChanged: (v) => app.setNotifPrefs(sound: v),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.wb_sunny_outlined, size: 18),
-                      label: Text('รอบเช้า: ${app.profile.morningTime}'),
-                      onPressed: () => _pickTime(isMorning: true),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.nightlight_outlined, size: 18),
-                      label: Text('รอบค่ำ: ${app.profile.nightTime}'),
-                      onPressed: () => _pickTime(isMorning: false),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  icon: const Icon(Icons.notifications_active_rounded),
-                  label: const Text('ทดสอบส่งแจ้งเตือนเดี๋ยวนี้'),
-                  onPressed: () async {
-                    await NotificationService.showTestNotification(
-                      activeItems: app.activeItems,
-                      playSound: app.notifPrefs.sound,
-                    );
-                    _toast('ส่งการแจ้งเตือนทดสอบแล้ว!');
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Gemini API Key Card
-        _card(
-          isDark: isDark,
+        // Card 2: Gemini API Key (Matching Screenshot 1)
+        GlassCard(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('✨ Gemini API Key (สำหรับสแกนรูป AI)',
+                  const Expanded(
+                    child: Text(
+                      '✨ สแกนการบ้านด้วย AI (Gemini Key)',
                       style:
-                          TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                    ),
+                  ),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -230,7 +302,9 @@ class _SettingsTabState extends State<SettingsTab> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      app.geminiApiKey.isNotEmpty ? 'ตั้งค่าแล้ว ✓' : 'ยังไม่ใส่',
+                      app.geminiApiKey.isNotEmpty
+                          ? 'ใส่ Key แล้ว ✓'
+                          : 'ยังไม่ใส่ Key',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -242,12 +316,72 @@ class _SettingsTabState extends State<SettingsTab> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              GlassInnerBox(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '📌 วิธีขอรับ Gemini API Key ฟรี',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 4),
+                    GestureDetector(
+                      onTap: () async {
+                        final uri =
+                            Uri.parse('https://aistudio.google.com/apikey');
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri,
+                              mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      child: Text(
+                        '1. เปิด Google AI Studio (aistudio.google.com/apikey)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF2563EB),
+                          decoration: TextDecoration.underline,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      '2. กดปุ่ม Create API key แล้วคัดลอกรหัสที่ขึ้นต้นด้วย AIza...',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    const Text(
+                      '3. นำมาวางในช่องด้านล่าง แล้วกดปุ่ม "บันทึก Key"',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '🚀 วิธีใช้งานเมื่อใส่ Key แล้ว',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      '• กด "+ เพิ่มงาน" → "✨ สแกนจากรูป (AI)" เพื่ออ่านรูปการบ้าน\n• ไปแท็บ "ตารางเรียน" → "✨ สแกนตารางเรียนจากรูป (AI)"',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _geminiCtrl,
                 obscureText: _obscureGeminiKey,
                 decoration: InputDecoration(
                   hintText: 'วาง AIzaSy... ที่นี่',
+                  filled: true,
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+                      : Colors.white,
                   isDense: true,
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12)),
@@ -265,11 +399,19 @@ class _SettingsTabState extends State<SettingsTab> {
                 children: [
                   Expanded(
                     child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF6D28D9),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
                       onPressed: () async {
                         await app.setGeminiApiKey(_geminiCtrl.text);
+                        if (!mounted) return;
                         _toast('บันทึก Gemini API Key แล้ว');
                       },
-                      child: const Text('บันทึก Key'),
+                      child: const Text('บันทึก Key',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
                   if (app.geminiApiKey.isNotEmpty) ...[
@@ -278,6 +420,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       onPressed: () async {
                         _geminiCtrl.clear();
                         await app.setGeminiApiKey('');
+                        if (!mounted) return;
                         _toast('ลบ Gemini API Key แล้ว');
                       },
                       child: const Text('ลบ Key'),
@@ -290,9 +433,126 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 12),
 
-        // Calendar Export + Admin Report
-        _card(
-          isDark: isDark,
+        // Card 3: การแจ้งเตือนกำหนดส่งงาน
+        GlassCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '🔔 การแจ้งเตือนกำหนดส่งงาน',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'Android Alarm พร้อม ✓',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF166534),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              GlassInnerBox(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text('เปิดแจ้งเตือนอัตโนมัติรายวัน',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    Switch.adaptive(
+                      value: app.notifPrefs.autoPopup,
+                      onChanged: (v) => app.setNotifPrefs(autoPopup: v),
+                    ),
+                  ],
+                ),
+              ),
+              GlassInnerBox(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text('เสียงแจ้งเตือน',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    Switch.adaptive(
+                      value: app.notifPrefs.sound,
+                      onChanged: (v) => app.setNotifPrefs(sound: v),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.wb_sunny_outlined, size: 18),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('รอบเช้า: ${app.profile.morningTime}',
+                            maxLines: 1),
+                      ),
+                      onPressed: () => _pickTime(isMorning: true),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.nightlight_outlined, size: 18),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('รอบค่ำ: ${app.profile.nightTime}',
+                            maxLines: 1),
+                      ),
+                      onPressed: () => _pickTime(isMorning: false),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.notifications_active_rounded),
+                  label: const Text('ทดสอบส่งแจ้งเตือน OS เดี๋ยวนี้'),
+                  onPressed: () async {
+                    await NotificationService.showTestNotification(
+                      activeItems: app.activeItems,
+                      playSound: app.notifPrefs.sound,
+                    );
+                    if (!mounted) return;
+                    _toast('ส่งการแจ้งเตือนทดสอบแล้ว!');
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Card 4: Calendar Export + Admin Report
+        GlassCard(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -325,7 +585,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.support_agent_rounded),
-                  label: const Text('แจ้งปัญหา Admin (คัดลอกข้อมูลเครื่อง + LINE)'),
+                  label:
+                      const Text('แจ้งปัญหา Admin (คัดลอกข้อมูลเครื่อง + LINE)'),
                   onPressed: () async {
                     final report =
                         'Homework List Android Report\n'
@@ -333,6 +594,7 @@ class _SettingsTabState extends State<SettingsTab> {
                         'Cloud: ${app.syncService.statusMessage}\n'
                         'Courses: ${app.courses.length}, Tasks: ${app.activeItems.length}';
                     await Clipboard.setData(ClipboardData(text: report));
+                    if (!mounted) return;
                     _toast('คัดลอกข้อมูลวินิจฉัยแล้ว กำลังเปิดแชท Admin...');
                     final uri = Uri.parse(AppConstants.adminChatUrl);
                     if (await canLaunchUrl(uri)) {
@@ -346,21 +608,6 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _card({required bool isDark, required Widget child}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-            color:
-                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-      ),
-      child: child,
     );
   }
 }

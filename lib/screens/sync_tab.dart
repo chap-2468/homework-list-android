@@ -10,6 +10,7 @@ import '../services/firebase_sync_service.dart';
 import '../state/app_state.dart';
 import '../utils/thai_date_utils.dart';
 import '../widgets/app_modals.dart';
+import '../widgets/liquid_glass.dart';
 
 class SyncTab extends StatefulWidget {
   final AppState appState;
@@ -54,10 +55,11 @@ class _SyncTabState extends State<SyncTab> {
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
-    if (result == null || result.files.single.path == null) return;
+    if (!mounted || result == null || result.files.single.path == null) return;
     try {
       final content = await File(result.files.single.path!).readAsString();
       final parsed = jsonDecode(content);
+      if (!mounted) return;
       if (parsed is! Map<String, dynamic> ||
           parsed['app'] != AppConstants.backupAppId) {
         _toast('ไฟล์สำรองข้อมูล (.json) ไม่ถูกต้อง');
@@ -68,10 +70,12 @@ class _SyncTabState extends State<SyncTab> {
         title: 'ยืนยันการกู้คืนข้อมูล',
         message: 'การกู้คืนจะเขียนทับข้อมูลปัจจุบันในเครื่องนี้ ยืนยันหรือไม่?',
       );
-      if (!ok) return;
+      if (!mounted || !ok) return;
       await widget.appState.applyStructuredBackupObject(parsed);
+      if (!mounted) return;
       _toast('กู้คืนข้อมูลสำเร็จเรียบร้อย!');
     } catch (e) {
+      if (!mounted) return;
       _toast('อ่านไฟล์ไม่สำเร็จ: $e');
     }
   }
@@ -89,11 +93,13 @@ class _SyncTabState extends State<SyncTab> {
         title: 'ยืนยันนำเข้า HWSYNC',
         message: 'ระบบจะเขียนทับข้อมูลปัจจุบันในเครื่องนี้ ยืนยันหรือไม่?',
       );
-      if (!ok) return;
+      if (!mounted || !ok) return;
       await widget.appState.applyStructuredBackupObject(parsed);
+      if (!mounted) return;
       _hwsyncCtrl.clear();
       _toast('ย้ายข้อมูลจาก HWSYNC สำเร็จ!');
     } catch (e) {
+      if (!mounted) return;
       _toast('รหัส HWSYNC ไม่ถูกต้อง');
     }
   }
@@ -103,21 +109,14 @@ class _SyncTabState extends State<SyncTab> {
     final app = widget.appState;
     final sync = app.syncService;
     final isDark = app.isDark;
+    final theme = app.activeTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Sync ID Card
-        Container(
+        // Sync ID Glass Card
+        GlassCard(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -126,7 +125,8 @@ class _SyncTabState extends State<SyncTab> {
                   const Expanded(
                     child: Text(
                       '☁️ รหัสซิงก์คลาวด์ของคุณ (Sync ID)',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -136,16 +136,9 @@ class _SyncTabState extends State<SyncTab> {
                 ],
               ),
               const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
+              GlassInnerBox(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF0F172A)
-                      : const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -158,7 +151,9 @@ class _SyncTabState extends State<SyncTab> {
                     IconButton(
                       icon: const Icon(Icons.copy_rounded),
                       onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: sync.syncId));
+                        await Clipboard.setData(
+                            ClipboardData(text: sync.syncId));
+                        if (!mounted) return;
                         _toast('คัดลอกรหัสซิงก์แล้ว!');
                       },
                     ),
@@ -169,8 +164,16 @@ class _SyncTabState extends State<SyncTab> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: isDark
+                        ? Colors.white10
+                        : Colors.white.withValues(alpha: 0.78),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
                   icon: const Icon(Icons.refresh_rounded),
-                  label: Text(_isSyncBusy ? 'กำลังซิงก์...' : 'ซิงก์ข้อมูลใหม่เดี๋ยวนี้'),
+                  label: Text(
+                      _isSyncBusy ? 'กำลังซิงก์...' : 'ซิงก์ข้อมูลใหม่เดี๋ยวนี้'),
                   onPressed: _isSyncBusy
                       ? null
                       : () async {
@@ -188,17 +191,9 @@ class _SyncTabState extends State<SyncTab> {
         ),
         const SizedBox(height: 12),
 
-        // Custom Sync ID Connect
-        Container(
+        // Custom Sync ID Connect Glass Card
+        GlassCard(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -214,6 +209,10 @@ class _SyncTabState extends State<SyncTab> {
                       controller: _customSyncCtrl,
                       decoration: InputDecoration(
                         hintText: 'วาง Sync ID (อย่างน้อย 6 ตัว)',
+                        filled: true,
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+                            : Colors.white,
                         isDense: true,
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12)),
@@ -222,6 +221,10 @@ class _SyncTabState extends State<SyncTab> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.primary,
+                      foregroundColor: theme.text,
+                    ),
                     onPressed: _isSyncBusy
                         ? null
                         : () async {
@@ -240,7 +243,8 @@ class _SyncTabState extends State<SyncTab> {
                               if (mounted) setState(() => _isSyncBusy = false);
                             }
                           },
-                    child: Text(_isSyncBusy ? 'รอ...' : 'เชื่อมต่อ'),
+                    child: Text(_isSyncBusy ? 'รอ...' : 'เชื่อมต่อ',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
@@ -249,20 +253,13 @@ class _SyncTabState extends State<SyncTab> {
         ),
         const SizedBox(height: 12),
 
-        // JSON Backup Drawer
-        Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
+        // JSON Backup Glass Card
+        GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           child: ExpansionTile(
             title: const Text('💾 สำรอง / กู้คืนข้อมูล (.json)',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
             children: [
               Row(
                 children: [
@@ -289,19 +286,12 @@ class _SyncTabState extends State<SyncTab> {
         const SizedBox(height: 12),
 
         // Advanced Drawer (HWSYNC & .txt)
-        Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
+        GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           child: ExpansionTile(
             title: const Text('🛠️ ขั้นสูง (รหัส HWSYNC & ไฟล์ .txt)',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
             children: [
               Row(
                 children: [
@@ -311,6 +301,7 @@ class _SyncTabState extends State<SyncTab> {
                         final code = ExportService.encodeHWSyncCode(
                             app.buildFullBackupPayload());
                         await Clipboard.setData(ClipboardData(text: code));
+                        if (!mounted) return;
                         _toast('คัดลอกรหัส HWSYNC แล้ว!');
                       },
                       child: const Text('คัดลอก HWSYNC'),
@@ -337,6 +328,10 @@ class _SyncTabState extends State<SyncTab> {
                       controller: _hwsyncCtrl,
                       decoration: InputDecoration(
                         hintText: 'วางรหัส HWSYNC:...',
+                        filled: true,
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+                            : Colors.white,
                         isDense: true,
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12)),
@@ -427,6 +422,10 @@ class _SyncTabState extends State<SyncTab> {
                 maxLines: 4,
                 decoration: InputDecoration(
                   hintText: 'วางข้อความรูปแบบ homework.txt ที่นี่',
+                  filled: true,
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+                      : Colors.white,
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),

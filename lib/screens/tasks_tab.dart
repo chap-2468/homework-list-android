@@ -7,6 +7,7 @@ import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/thai_date_utils.dart';
 import '../widgets/app_modals.dart';
+import '../widgets/liquid_glass.dart';
 
 class TasksTab extends StatefulWidget {
   final AppState appState;
@@ -154,6 +155,11 @@ class _TasksTabState extends State<TasksTab> {
     final uniqueCourses = app.getUniqueCoursesByName();
     final tasks = app.filteredSortedTasks;
 
+    final nonOverdueCount = app.activeItems.where((t) {
+      final d = ThaiDateUtils.diffDaysFromToday(t.due);
+      return d == null || d >= 0;
+    }).length;
+
     final overdue = <TaskItem>[];
     final urgent = <TaskItem>[];
     final later = <TaskItem>[];
@@ -171,6 +177,10 @@ class _TasksTabState extends State<TasksTab> {
         later.add(t);
       }
     }
+
+    final visibleCourses = app.isSubjectFilterExpanded
+        ? uniqueCourses
+        : uniqueCourses.take(4).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,172 +218,266 @@ class _TasksTabState extends State<TasksTab> {
             ),
           ),
 
-        // Top Action Buttons
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.secondary,
-                  foregroundColor: theme.text,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.add_task_rounded),
-                label: const Text('+ เพิ่มงาน',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-                onPressed: () => showAddEditTaskModal(context, app),
+        // Subject Filter Glass Card
+        GlassCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '🗂️ กรองดูตามรายวิชา:',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : const Color(0xFF14213D),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => app.setTab(1),
+                    child: Text(
+                      '+ จัดการรายวิชา',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark
+                            ? const Color(0xFF5EEAD4)
+                            : const Color(0xFF0F766E),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.auto_awesome_rounded),
-                label: const Text('AI สแกนรูป',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-                onPressed: () => showAiHomeworkScannerModal(context, app),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Subject Filter Bar (+ จัดการรายวิชา shortcut)
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            _filterChip('ALL', 'ทั้งหมด (${app.activeItems.length})'),
-            ...(app.isSubjectFilterExpanded
-                    ? uniqueCourses
-                    : uniqueCourses.take(4))
-                .map((c) => _filterChip(
-                      c.name,
-                      ThaiDateUtils.formatEnglishSubjectName(
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  // "ทั้งหมด" pill
+                  _SubjectFilterPill(
+                    label: 'ทั้งหมด',
+                    count: app.activeItems.length,
+                    selected: app.selectedSubjectFilter == 'ALL',
+                    bg: theme.primary,
+                    fg: theme.text,
+                    dotColor: null,
+                    isDark: isDark,
+                    onTap: () => app.setSubjectFilter('ALL'),
+                  ),
+                  // Individual colored pastel course pills
+                  ...visibleCourses.map((c) {
+                    final count = app.activeItems
+                        .where((t) => t.subject == c.name)
+                        .length;
+                    return _SubjectFilterPill(
+                      label: ThaiDateUtils.formatEnglishSubjectName(
                           c.name, app.profile.englishSubjectOnly),
-                    )),
-            if (uniqueCourses.length > 4)
-              ActionChip(
-                label: Text(app.isSubjectFilterExpanded
-                    ? 'ย่อรายการ'
-                    : '+${uniqueCourses.length - 4} วิชา'),
-                onPressed: () => app.toggleSubjectFilterExpanded(),
+                      count: count,
+                      selected: app.selectedSubjectFilter == c.name,
+                      bg: ThaiDateUtils.hexToColor(c.bg),
+                      fg: ThaiDateUtils.hexToColor(c.fg),
+                      dotColor: ThaiDateUtils.hexToColor(c.dot),
+                      isDark: isDark,
+                      onTap: () => app.setSubjectFilter(c.name),
+                    );
+                  }),
+                  if (uniqueCourses.length > 4)
+                    GestureDetector(
+                      onTap: () => app.toggleSubjectFilterExpanded(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.1)
+                              : Colors.white.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white24
+                                : const Color(0xFFCBD5E1),
+                          ),
+                        ),
+                        child: Text(
+                          app.isSubjectFilterExpanded ? '−' : '+',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF14213D),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ActionChip(
-              avatar: const Icon(Icons.edit_calendar_rounded, size: 15),
-              label: const Text('+ จัดการรายวิชา',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              onPressed: () => app.setTab(1),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
         // Grouped Task Sections
         if (tasks.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0)),
-            ),
-            child: const Column(
-              children: [
-                Text('🎉', style: TextStyle(fontSize: 36)),
-                SizedBox(height: 8),
-                Text(
-                  'ไม่มีงานค้างในหมวดนี้',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'กด "+ เพิ่มงาน" หรือ "AI สแกนรูป" เพื่อเพิ่มรายการใหม่',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
+          GlassCard(
+            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
+            child: const Center(
+              child: Column(
+                children: [
+                  Text('🎉', style: TextStyle(fontSize: 36)),
+                  SizedBox(height: 8),
+                  Text(
+                    'ไม่มีงานค้างในหมวดนี้',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'กดปุ่ม "+ เพิ่มงาน" ด้านล่างขวาเพื่อเพิ่มรายการใหม่',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
+              ),
             ),
           )
         else ...[
           if (overdue.isNotEmpty)
             _buildTaskGroup(
-              title: '🚨 งานเลยกำหนดส่ง',
+              title: 'งานเลยกำหนดส่ง',
               count: overdue.length,
-              color: const Color(0xFF8B1230),
+              dotColor: const Color(0xFF8B1230),
+              badgeBg: const Color(0xFFFBE4E8),
+              badgeFg: const Color(0xFF8B1230),
               items: overdue,
               app: app,
             ),
           if (urgent.isNotEmpty)
             _buildTaskGroup(
-              title: '⏳ งานด่วน (วันนี้ – 7 วัน)',
+              title: 'งานด่วน (วันนี้ – 7 วัน)',
               count: urgent.length,
-              color: const Color(0xFFD97706),
+              dotColor: const Color(0xFFD97706),
+              badgeBg: const Color(0xFFFEF3C7),
+              badgeFg: const Color(0xFF92400E),
               items: urgent,
               app: app,
             ),
           if (later.isNotEmpty)
             _buildTaskGroup(
-              title: '📅 งานถัดไป (> 7 วัน)',
+              title: 'งานถัดไป (> 7 วัน)',
               count: later.length,
-              color: const Color(0xFF2563EB),
+              dotColor: const Color(0xFF2563EB),
+              badgeBg: const Color(0xFFDBEAFE),
+              badgeFg: const Color(0xFF1E40AF),
               items: later,
               app: app,
             ),
           if (noDue.isNotEmpty)
             _buildTaskGroup(
-              title: '📌 ไม่กำหนดวัน',
+              title: 'ไม่กำหนดวัน',
               count: noDue.length,
-              color: const Color(0xFF64748B),
+              dotColor: const Color(0xFF6D28D9),
+              badgeBg: const Color(0xFFEDE9FE),
+              badgeFg: const Color(0xFF5B21B6),
               items: noDue,
               app: app,
             ),
         ],
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
-        // HW Share / Import Card
-        Container(
+        // Share / Import HW Glass Card
+        GlassCard(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '🤝 แชร์ / นำเข้างานกับเพื่อน (รหัส HWxxxxx)',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-              ),
-              const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      icon: const Icon(Icons.share_rounded, size: 18),
-                      label: Text(_sharingHw
-                          ? 'กำลังสร้าง...'
-                          : _generatedHwCode != null
-                              ? 'รหัส: $_generatedHwCode'
-                              : 'สร้างรหัสแชร์งาน (HW...)'),
-                      onPressed: _sharingHw ? null : _shareHomeworkPreset,
+                  const Expanded(
+                    child: Text(
+                      '📤 แชร์ / นำเข้าการบ้าน (รหัส HW + ตัวเลข 5 หลัก)',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'พร้อมส่งออก $nonOverdueCount รายการ',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF166534),
+                      ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  Text(
+                    'สร้างรหัสแชร์งานค้างที่ยังไม่เลยกำหนดให้เพื่อน เช่น',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white12
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'HWxxxxx',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          fontFamily: 'monospace'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: isDark
+                        ? const Color(0xFF0F766E).withValues(alpha: 0.18)
+                        : const Color(0xFFF0FDFA),
+                    foregroundColor: isDark
+                        ? const Color(0xFF5EEAD4)
+                        : const Color(0xFF0F766E),
+                    side: const BorderSide(color: Color(0xFF5EEAD4)),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _sharingHw ? null : _shareHomeworkPreset,
+                  child: Text(
+                    _sharingHw
+                        ? 'กำลังสร้างรหัส...'
+                        : _generatedHwCode != null
+                            ? '✓ คัดลอกรหัสแล้ว: $_generatedHwCode'
+                            : '📤 สร้างและคัดลอกรหัสการบ้าน (HW + 5 หลัก)',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12.5),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -382,17 +486,37 @@ class _TasksTabState extends State<TasksTab> {
                     child: TextField(
                       controller: _hwImportCtrl,
                       decoration: InputDecoration(
-                        hintText: 'กรอกรหัส เช่น HW12345',
+                        hintText: 'วางรหัสการบ้าน เช่น HW12345',
+                        filled: true,
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+                            : Colors.white,
                         isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: isDark
+                                  ? Colors.white24
+                                  : const Color(0xFFCBD5E1),
+                            )),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.primary,
+                      foregroundColor: theme.text,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
                     onPressed: _importingHw ? null : _importHomeworkPreset,
-                    child: Text(_importingHw ? 'กำลังดึง...' : 'ดึงงาน'),
+                    child: Text(
+                      _importingHw ? 'รอ...' : 'นำเข้า',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ],
               ),
@@ -401,35 +525,66 @@ class _TasksTabState extends State<TasksTab> {
         ),
         const SizedBox(height: 12),
 
-        // Completed History Drawer
-        Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
-          child: ExpansionTile(
-            initiallyExpanded: _historyExpanded,
-            onExpansionChanged: (v) => setState(() => _historyExpanded = v),
-            title: Text(
-              '✅ ประวัติงานที่ส่งแล้ว (${app.historyItems.length})',
-              style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-            ),
+        // Completed History Glass Bar
+        GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
             children: [
-              if (app.historyItems.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('ยังไม่มีประวัติงานที่ส่งแล้ว',
-                      style: TextStyle(color: Colors.grey)),
-                )
-              else ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Align(
+              InkWell(
+                onTap: () =>
+                    setState(() => _historyExpanded = !_historyExpanded),
+                child: Row(
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        '🕒 ประวัติงานที่ส่งเสร็จแล้ว',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 14),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${app.historyItems.length}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F766E),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      _historyExpanded ? 'ซ่อนรายการ ▲' : 'แสดงรายการ ▼',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF5EEAD4)
+                            : const Color(0xFF0F766E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_historyExpanded) ...[
+                const Divider(height: 18),
+                if (app.historyItems.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('ยังไม่มีประวัติงานที่ส่งแล้ว',
+                        style: TextStyle(color: Colors.grey)),
+                  )
+                else ...[
+                  Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       icon: const Icon(Icons.delete_sweep, size: 18),
@@ -449,63 +604,75 @@ class _TasksTabState extends State<TasksTab> {
                       },
                     ),
                   ),
-                ),
-                ...app.historyItems.take(30).map((h) {
-                  String completedDateBadge = 'ส่งแล้ว';
-                  if (h.completedAt != null && h.completedAt!.isNotEmpty) {
-                    final dt = DateTime.tryParse(h.completedAt!);
-                    if (dt != null) {
-                      completedDateBadge =
-                          'ส่ง ${ThaiDateUtils.formatThaiShortDate(ThaiDateUtils.toYMD(dt))}';
+                  ...app.historyItems.take(30).map((h) {
+                    String completedDateBadge = 'ส่งแล้ว';
+                    if (h.completedAt != null && h.completedAt!.isNotEmpty) {
+                      final dt = DateTime.tryParse(h.completedAt!);
+                      if (dt != null) {
+                        completedDateBadge =
+                            'ส่ง ${ThaiDateUtils.formatThaiShortDate(ThaiDateUtils.toYMD(dt))}';
+                      }
                     }
-                  }
-                  return ListTile(
-                    dense: true,
-                    title: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            ThaiDateUtils.formatEnglishSubjectName(
-                                h.subject, app.profile.englishSubjectOnly),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                decoration: TextDecoration.lineThrough),
+                    return GlassInnerBox(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        ThaiDateUtils.formatEnglishSubjectName(
+                                            h.subject,
+                                            app.profile.englishSubjectOnly),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            decoration:
+                                                TextDecoration.lineThrough),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFD1FAE5),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        completedDateBadge,
+                                        style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF065F46)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(h.task,
+                                    style: const TextStyle(fontSize: 12)),
+                              ],
+                            ),
                           ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD1FAE5),
-                            borderRadius: BorderRadius.circular(8),
+                          TextButton(
+                            onPressed: () => app.restoreFromHistory(h.id),
+                            child: const Text('กู้คืน'),
                           ),
-                          child: Text(
-                            completedDateBadge,
-                            style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF065F46)),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline,
+                                size: 18, color: Color(0xFF8B1230)),
+                            onPressed: () => app.deleteHistoryItem(h.id),
                           ),
-                        ),
-                      ],
-                    ),
-                    subtitle: Text(h.task),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          onPressed: () => app.restoreFromHistory(h.id),
-                          child: const Text('กู้คืน'),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              size: 18, color: Color(0xFF8B1230)),
-                          onPressed: () => app.deleteHistoryItem(h.id),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
               ],
             ],
           ),
@@ -517,7 +684,9 @@ class _TasksTabState extends State<TasksTab> {
   Widget _buildTaskGroup({
     required String title,
     required int count,
-    required Color color,
+    required Color dotColor,
+    required Color badgeBg,
+    required Color badgeFg,
     required List<TaskItem> items,
     required AppState app,
   }) {
@@ -527,31 +696,40 @@ class _TasksTabState extends State<TasksTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 7),
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: color,
+                    color: app.isDark ? Colors.white : const Color(0xFF14213D),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 7),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
+                    color: badgeBg,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    '$count',
+                    '$count งาน',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      color: color,
+                      color: badgeFg,
                     ),
                   ),
                 ),
@@ -567,13 +745,91 @@ class _TasksTabState extends State<TasksTab> {
       ),
     );
   }
+}
 
-  Widget _filterChip(String key, String label) {
-    final selected = widget.appState.selectedSubjectFilter == key;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      selected: selected,
-      onSelected: (_) => widget.appState.setSubjectFilter(key),
+class _SubjectFilterPill extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final Color bg;
+  final Color fg;
+  final Color? dotColor;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _SubjectFilterPill({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.bg,
+    required this.fg,
+    required this.dotColor,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? (isDark ? Colors.white : const Color(0xFF14213D))
+                : fg.withValues(alpha: 0.15),
+            width: selected ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dotColor != null) ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+            ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 165),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -613,265 +869,282 @@ class _TaskCard extends StatelessWidget {
     final diff = ThaiDateUtils.diffDaysFromToday(task.due);
 
     String countdownTitle;
+    String countdownSub;
     Color tileBg;
     Color tileFg;
     if (diff == null) {
-      countdownTitle = 'รอส่ง';
-      tileBg = isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
-      tileFg = isDark ? Colors.white70 : const Color(0xFF475569);
+      countdownTitle = 'ไม่กำหนดวัน';
+      countdownSub = 'ยังไม่มีกำหนดส่ง';
+      tileBg = const Color(0xFFEDE9FE);
+      tileFg = const Color(0xFF5B21B6);
     } else if (diff < 0) {
       countdownTitle = 'เลย ${diff.abs()} วัน';
-      tileBg = const Color(0xFFFFE4E6);
+      countdownSub = ThaiDateUtils.formatThaiShortDate(task.due);
+      tileBg = const Color(0xFFFBE4E8);
       tileFg = const Color(0xFF8B1230);
     } else if (diff == 0) {
       countdownTitle = 'วันนี้!';
+      countdownSub = ThaiDateUtils.formatThaiShortDate(task.due);
+      tileBg = const Color(0xFFFBE4E8);
+      tileFg = const Color(0xFF8B1230);
+    } else if (diff <= 7) {
+      countdownTitle = diff == 1 ? 'พรุ่งนี้' : 'อีก $diff วัน';
+      countdownSub = ThaiDateUtils.formatThaiShortDate(task.due);
       tileBg = const Color(0xFFFEF3C7);
       tileFg = const Color(0xFF92400E);
-    } else if (diff == 1) {
-      countdownTitle = 'พรุ่งนี้';
-      tileBg = const Color(0xFFDBEAFE);
-      tileFg = const Color(0xFF1E40AF);
     } else {
       countdownTitle = 'อีก $diff วัน';
-      tileBg = isDark
-          ? const Color(0xFF1E3A8A).withValues(alpha: 0.4)
-          : const Color(0xFFE0F2FE);
-      tileFg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF0369A1);
+      countdownSub = ThaiDateUtils.formatThaiShortDate(task.due);
+      tileBg = isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+      tileFg = isDark ? Colors.white : const Color(0xFF14213D);
     }
 
     final courseBg = ThaiDateUtils.hexToColor(course.bg);
     final courseFg = ThaiDateUtils.hexToColor(course.fg);
     final courseDot = ThaiDateUtils.hexToColor(course.dot);
 
-    return Container(
+    return GlassCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: task.readyToSubmit
-              ? const Color(0xFF0F766E)
-              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-          width: task.readyToSubmit ? 1.5 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
+      borderColor: task.readyToSubmit
+          ? const Color(0xFF0F766E)
+          : null,
+      borderWidth: task.readyToSubmit ? 1.6 : 1.2,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Countdown Tile
-          Container(
-            width: 64,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            decoration: BoxDecoration(
-              color: tileBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  countdownTitle,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: tileFg,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 84px Left Countdown Tile
+              Container(
+                width: 84,
+                padding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                decoration: BoxDecoration(
+                  color: tileBg,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  task.due.isEmpty
-                      ? '-'
-                      : ThaiDateUtils.formatThaiShortDate(task.due),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: tileFg.withValues(alpha: 0.85),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-
-          // Task Body
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                child: Column(
                   children: [
-                    // Category Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isDark ? cat.darkBg : cat.lightBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: isDark ? cat.darkBorder : cat.lightBorder),
+                    Text(
+                      countdownTitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: tileFg,
                       ),
-                      child: Text(
-                        '${cat.icon} ${cat.label}',
-                        style: TextStyle(
-                          fontSize: 10.5,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      countdownSub,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: tileFg.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 11),
+
+              // Right Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isDark ? cat.darkBg : cat.lightBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color:
+                                    isDark ? cat.darkBorder : cat.lightBorder),
+                          ),
+                          child: Text(
+                            '${cat.icon} ${cat.label}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? cat.darkText : cat.lightText,
+                            ),
+                          ),
+                        ),
+                        if (course.code != 'TASK')
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: courseBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: courseDot,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  course.code,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: courseFg,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      ThaiDateUtils.formatEnglishSubjectName(
+                          task.subject, appState.profile.englishSubjectOnly),
+                      style: const TextStyle(
+                          fontSize: 14.5, fontWeight: FontWeight.w800),
+                    ),
+                    if (course.info.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '📍 ${course.info}',
+                        style: const TextStyle(
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? cat.darkText : cat.lightText,
+                          color: Color(0xFF0284C7),
                         ),
                       ),
-                    ),
-                    // Course Code Pill with Colored Dot
-                    if (course.code != 'TASK')
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: courseBg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: courseDot,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              course.code,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: courseFg,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  ThaiDateUtils.formatEnglishSubjectName(
-                      task.subject, appState.profile.englishSubjectOnly),
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  task.task,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white70 : const Color(0xFF334155),
-                  ),
-                ),
-                if (course.info.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '📍 ${course.info}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0284C7),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    InkWell(
-                      onTap: () => appState.toggleTaskReady(task.id),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: task.readyToSubmit
-                              ? const Color(0xFFD1FAE5)
-                              : (isDark
-                                  ? const Color(0xFF334155)
-                                  : const Color(0xFFF1F5F9)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          task.readyToSubmit ? '✓ รอส่ง' : '📦 รอส่ง',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: task.readyToSubmit
-                                ? const Color(0xFF065F46)
-                                : (isDark
-                                    ? Colors.white60
-                                    : const Color(0xFF64748B)),
-                          ),
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => appState.completeTask(task.id),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCCFBF1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          '✓ เสร็จแล้ว',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F766E),
-                          ),
-                        ),
+                    ],
+                    const SizedBox(height: 3),
+                    Text(
+                      task.task,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF334155),
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-
-          // Overflow Menu (Edit, Google Calendar, Delete)
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, size: 20),
-            onSelected: (val) async {
-              if (val == 'edit') {
-                onEdit();
-              } else if (val == 'calendar') {
-                await _openGoogleCalendar(context, course);
-              } else if (val == 'delete') {
-                final ok = await showConfirmDialog(
-                  context,
-                  title: 'ลบงาน',
-                  message: 'ต้องการลบงาน "${task.subject}" หรือไม่?',
-                  isDestructive: true,
-                );
-                if (ok) await appState.deleteTask(task.id);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('✏️ แก้ไข')),
-              PopupMenuItem(value: 'calendar', child: Text('📅 ปฏิทิน')),
-              PopupMenuItem(value: 'delete', child: Text('🗑️ ลบ')),
+          const SizedBox(height: 10),
+          // Bottom-Right Action Row: 📦 รอส่ง, ✓ เสร็จแล้ว, ⋮
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              InkWell(
+                onTap: () => appState.toggleTaskReady(task.id),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: task.readyToSubmit
+                        ? const Color(0xFFD1FAE5)
+                        : (isDark
+                            ? const Color(0xFF78350F).withValues(alpha: 0.35)
+                            : const Color(0xFFFFFBEB)),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: task.readyToSubmit
+                          ? const Color(0xFF0F766E)
+                          : const Color(0xFFFCD34D),
+                    ),
+                  ),
+                  child: Text(
+                    task.readyToSubmit ? '✓ รอส่ง' : '📦 รอส่ง',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: task.readyToSubmit
+                          ? const Color(0xFF065F46)
+                          : (isDark
+                              ? const Color(0xFFFCD34D)
+                              : const Color(0xFF92400E)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: () => appState.completeTask(task.id),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF134E4A) : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF0F766E)),
+                  ),
+                  child: Text(
+                    '✓ เสร็จแล้ว',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: isDark
+                          ? const Color(0xFF5EEAD4)
+                          : const Color(0xFF0F766E),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.1)
+                      : Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark ? Colors.white24 : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.more_vert, size: 18),
+                  onSelected: (val) async {
+                    if (val == 'edit') {
+                      onEdit();
+                    } else if (val == 'calendar') {
+                      await _openGoogleCalendar(context, course);
+                    } else if (val == 'delete') {
+                      final ok = await showConfirmDialog(
+                        context,
+                        title: 'ลบงาน',
+                        message: 'ต้องการลบงาน "${task.subject}" หรือไม่?',
+                        isDestructive: true,
+                      );
+                      if (ok) await appState.deleteTask(task.id);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('✏️ แก้ไข')),
+                    PopupMenuItem(value: 'calendar', child: Text('📅 ปฏิทิน')),
+                    PopupMenuItem(value: 'delete', child: Text('🗑️ ลบ')),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
