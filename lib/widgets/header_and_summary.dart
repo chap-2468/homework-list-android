@@ -413,10 +413,11 @@ class _FrostedSummaryCard extends StatelessWidget {
                     children: [
                       Text(
                         label,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5,
+                          height: 1.15,
                           fontWeight: FontWeight.w700,
                           color: isDark
                               ? const Color(0xFFCBD5E1)
