@@ -743,10 +743,12 @@ class _TasksTabState extends State<TasksTab> {
               ],
             ),
           ),
-          ...items.map((t) => _TaskCard(
-                task: t,
-                appState: app,
-                onEdit: () => showAddEditTaskModal(context, app, editTask: t),
+          ...items.map((t) => RepaintBoundary(
+                child: _TaskCard(
+                  task: t,
+                  appState: app,
+                  onEdit: () => showAddEditTaskModal(context, app, editTask: t),
+                ),
               )),
         ],
       ),
@@ -882,7 +884,7 @@ class _TaskCard extends StatelessWidget {
     Color tileFg;
     if (diff == null) {
       countdownTitle = 'ไม่กำหนดวัน';
-      countdownSub = 'ยังไม่มีกำหนดส่ง';
+      countdownSub = '';
       tileBg = const Color(0xFFEDE9FE);
       tileFg = const Color(0xFF5B21B6);
     } else if (diff < 0) {
@@ -924,9 +926,10 @@ class _TaskCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 84px Left Countdown Tile
+              // Left Countdown Tile
               Container(
-                width: 84,
+                width: 88,
+                constraints: const BoxConstraints(minHeight: 54),
                 padding:
                     const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                 decoration: BoxDecoration(
@@ -934,26 +937,29 @@ class _TaskCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       countdownTitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: countdownSub.isEmpty ? 11.5 : 12,
                         fontWeight: FontWeight.w800,
                         color: tileFg,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      countdownSub,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: tileFg.withValues(alpha: 0.85),
+                    if (countdownSub.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        countdownSub,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: tileFg.withValues(alpha: 0.85),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
