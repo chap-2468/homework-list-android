@@ -99,13 +99,13 @@ class ThaiDateUtils {
 
   static String formatEnglishSubjectName(String name, bool englishOnly) {
     if (!englishOnly) return name;
-    final engMatches = RegExp(r'[A-Za-z][A-Za-z0-9\s&.,()/+-]*')
-        .allMatches(name)
-        .map((m) => m.group(0)!.trim())
-        .where((s) => s.length >= 2)
-        .toList();
-    if (engMatches.isEmpty) return name;
-    return engMatches.join(' ');
+    final stripped = name
+        .replaceAll(RegExp(r'\s*\([^)]*[\u0E00-\u0E7F][^)]*\)'), '')
+        .replaceAll(RegExp(r'[\u0E00-\u0E7F]+'), '')
+        .replaceAll(RegExp(r'\(\s*\)'), '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    return RegExp(r'[A-Za-z]{2,}').hasMatch(stripped) ? stripped : name;
   }
 
   static Color hexToColor(String hex, {Color fallback = const Color(0xFFD5F0EC)}) {
