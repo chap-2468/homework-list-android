@@ -42,8 +42,12 @@ jobs:
           rm -f android/settings.gradle android/settings.gradle.kts android/build.gradle android/build.gradle.kts
           cp /tmp/wrapper_gen/android/settings.gradle* android/
           cp /tmp/wrapper_gen/android/build.gradle* android/
+          if [ -f android/build.gradle.kts ]; then
+            printf '\nsubprojects {\n    plugins.withId("com.android.library") {\n        extensions.configure<com.android.build.gradle.LibraryExtension> {\n            compileSdk = 36\n        }\n    }\n}\n' >> android/build.gradle.kts
+          elif [ -f android/build.gradle ]; then
+            printf '\nsubprojects {\n    plugins.withId("com.android.library") {\n        android.compileSdk = 36\n    }\n}\n' >> android/build.gradle
+          fi
           chmod +x android/gradlew
- 
 
       - name: Run Flutter Analyze
         run: flutter analyze --no-fatal-infos
