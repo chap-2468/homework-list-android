@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "app.web.homework_list_sync.app"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
