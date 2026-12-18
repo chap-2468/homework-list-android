@@ -51,7 +51,7 @@ class NotificationService {
     _initialized = true;
   }
 
-  static Future<bool> requestPermissions() async {
+  static Future<bool> requestPermissions({bool includeExactAlarm = false}) async {
     await init();
     final androidPlugin =
         _plugin.resolvePlatformSpecificImplementation<
@@ -59,7 +59,9 @@ class NotificationService {
     if (androidPlugin == null) return false;
 
     final granted = await androidPlugin.requestNotificationsPermission();
-    await androidPlugin.requestExactAlarmsPermission();
+    if (includeExactAlarm) {
+      await androidPlugin.requestExactAlarmsPermission();
+    }
     return granted ?? true;
   }
 
@@ -125,7 +127,7 @@ class NotificationService {
     required bool playSound,
   }) async {
     await init();
-    await requestPermissions();
+    await requestPermissions(includeExactAlarm: true);
     final summary = _buildSummaryForDate(activeItems, ThaiDateUtils.getTodayDate());
     await _plugin.show(
       _testId,
@@ -166,27 +168,42 @@ class NotificationService {
     );
     if (!scheduled.isAfter(now)) return;
 
-    await _plugin.zonedSchedule(
-      id,
-      title,
-      body,
-      scheduled,
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: _channelDesc,
-          importance: Importance.high,
-          priority: Priority.high,
-          playSound: playSound,
-          enableVibration: true,
-          styleInformation: BigTextStyleInformation(body),
-        ),
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _channelId,
+        _channelName,
+        channelDescription: _channelDesc,
+        importance: Importance.high,
+        priority: Priority.high,
+        playSound: playSound,
+        enableVibration: true,
+        styleInformation: BigTextStyleInformation(body),
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
     );
+
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    }
   }
 
   static (int, int) _parseHHMM(String hhmm, int defH, int defM) {

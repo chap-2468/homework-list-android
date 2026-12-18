@@ -354,15 +354,33 @@ class FirebaseSyncService {
     });
   }
 
+  List<String> _codeCandidates(String code) {
+    final raw = code.trim();
+    final set = <String>{
+      raw,
+      raw.toLowerCase(),
+      raw.toUpperCase(),
+      if (raw.length > 3)
+        '${raw.substring(0, 3).toLowerCase()}${raw.substring(3)}',
+      if (raw.length > 2)
+        '${raw.substring(0, 2).toUpperCase()}${raw.substring(2)}',
+    };
+    return set.where((c) => c.length >= 5).toList();
+  }
+
   Future<List<Map<String, dynamic>>?> loadPreset(String code) async {
     final db = _db;
     if (db == null) throw Exception('Firebase ยังไม่พร้อม');
-    var snap = await db.ref('presets/$code').get();
-    if (!snap.exists) {
-      snap = await db.ref('presets/${code.toUpperCase()}').get();
+    DataSnapshot? foundSnap;
+    for (final candidate in _codeCandidates(code)) {
+      final snap = await db.ref('presets/$candidate').get();
+      if (snap.exists && snap.value is Map) {
+        foundSnap = snap;
+        break;
+      }
     }
-    if (!snap.exists || snap.value is! Map) return null;
-    final map = Map<String, dynamic>.from(snap.value as Map);
+    if (foundSnap == null) return null;
+    final map = Map<String, dynamic>.from(foundSnap.value as Map);
     final rawList = map['courses'];
     if (rawList is! List) return null;
     return rawList
@@ -391,12 +409,16 @@ class FirebaseSyncService {
   Future<List<Map<String, dynamic>>?> loadHwPreset(String code) async {
     final db = _db;
     if (db == null) throw Exception('Firebase ยังไม่พร้อม');
-    var snap = await db.ref('hw_presets/$code').get();
-    if (!snap.exists) {
-      snap = await db.ref('hw_presets/${code.toLowerCase()}').get();
+    DataSnapshot? foundSnap;
+    for (final candidate in _codeCandidates(code)) {
+      final snap = await db.ref('hw_presets/$candidate').get();
+      if (snap.exists && snap.value is Map) {
+        foundSnap = snap;
+        break;
+      }
     }
-    if (!snap.exists || snap.value is! Map) return null;
-    final map = Map<String, dynamic>.from(snap.value as Map);
+    if (foundSnap == null) return null;
+    final map = Map<String, dynamic>.from(foundSnap.value as Map);
     final rawList = map['items'];
     if (rawList is! List) return null;
     return rawList
